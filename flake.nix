@@ -4,7 +4,7 @@
   # Pinned to the revision /etc/nixos runs, so a standalone build here and the
   # host build resolve to the same derivations. A consumer overrides it with
   # `inputs.nixos-music.inputs.nixpkgs.follows = "nixpkgs"`.
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/113c61690ba6e41a3ad5d24e97c0e34f87667543";
 
   outputs =
     { self, nixpkgs }:
