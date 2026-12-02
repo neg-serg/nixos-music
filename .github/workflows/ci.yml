@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      # The flake's checks are the packages themselves — a SuperCollider build
+      # plus fourteen cmake plugins — which is hours on a cache-less runner.
+      # Force every drvPath instead: a broken recipe, a stale input or a missing
+      # builder fails here in a minute. The real build happens where the stack
+      # is used.
+      - name: Evaluate every package
+        run: |
+          nix eval --json .#packages.x86_64-linux \
+            --apply 'ps: builtins.mapAttrs (name: p: p.drvPath) ps' > /dev/null
