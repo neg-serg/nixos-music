@@ -10,8 +10,8 @@ chmod -R u+w $out/lib/midi-transcribe/hft/model
 cp @HFTSRC_V2@/corpus/config.json $out/lib/midi-transcribe/hft/corpus/config.json
 cp @HFTSRC_V3@/LICENSE $out/lib/midi-transcribe/hft/LICENSE
 
-# torchaudio/pretty_midi are unused on the CPU path (numpy mel features,
-# mido writer); drop the imports so the vendored amt.py loads without them.
+# torchaudio/pretty_midi are unused by the numpy mel features and mido writer;
+# drop the imports so the vendored amt.py loads without them.
 sed -i '/^import torchaudio$/d' $out/lib/midi-transcribe/hft/model/amt.py
 sed -i '/^import pretty_midi$/d' $out/lib/midi-transcribe/hft/model/amt.py
 
@@ -28,6 +28,10 @@ cp @ROBUSTCHECKPOINT@ $out/lib/midi-transcribe/robust/high_resolution_MAESTRO_au
 for w in @WHEELS@; do
   unzip -q "$w" -d $out/lib/midi-transcribe/vendor
 done
+# The host may run this payload with a ROCm torch interpreter whose site-packages
+# lacks mido; vendor the pure-python writer so write_midi works there too.
+cp -r @MIDO@ $out/lib/midi-transcribe/vendor/mido
+cp -r @PACKAGING@ $out/lib/midi-transcribe/vendor/packaging
 # dead import in the vendored wheel (matplotlib only for the repo's own
 # plotting); not in the python env, so drop it
 sed -i '/^import matplotlib.pyplot as plt$/d' \

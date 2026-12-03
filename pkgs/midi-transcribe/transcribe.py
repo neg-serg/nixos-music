@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audio-to-MIDI transcription (CPU): RobustAMT and Sony hFT-Transformer.
+"""Audio-to-MIDI transcription: RobustAMT and Sony hFT-Transformer.
 
 Backends:
   RobustAMT (Zenodo 10610212) — bytedance high-resolution architecture
@@ -267,10 +267,27 @@ def hft_setup():
     ckpt = os.path.join(
         HFT_DIR, "checkpoint", "MAESTRO-V3", "model_016_003.pkl"
     )
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    if dev == "cuda":
+        torch.set_default_device("cuda")  # construction-time tensors land on GPU
     amt_inst = amt.AMT(config, ckpt, verbose_flag=False)
     for mod in amt_inst.model.modules():
         if hasattr(mod, "device"):
-            mod.device = "cpu"
+            mod.device = dev
+    amt_inst.model.to(dev)
+
+    def _move_plain(m, dev):
+        # .to() skips plain tensor attributes (scale_freq/scale_time from the
+        # pickled checkpoint) — move them explicitly.
+        for name, attr in list(m.__dict__.items()):
+            if isinstance(attr, torch.Tensor) and not isinstance(
+                attr, torch.nn.Parameter
+            ):
+                setattr(m, name, attr.to(dev))
+        for sub in m.children():
+            _move_plain(sub, dev)
+
+    _move_plain(amt_inst.model, dev)
     return amt_inst, config
 
 
@@ -358,7 +375,7 @@ def run_robust(y, out, args):
     # CRNN (no pedal head), so use that model_type instead of the default
     # Note_pedal wrapper (which expects separate note/pedal sub-dicts).
     transcriptor = PianoTranscription(
-        device="cpu",
+        device=("cuda" if torch.cuda.is_available() else "cpu"),
         checkpoint_path=ROBUST_CHECKPOINT,
         model_type="Regress_onset_offset_frame_velocity_CRNN",
     )
@@ -398,7 +415,7 @@ def run_robust(y, out, args):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Audio-to-MIDI transcription (CPU): RobustAMT (default) or Sony hFT-Transformer"
+        description="Audio-to-MIDI transcription: RobustAMT (default) or Sony hFT-Transformer"
     )
     ap.add_argument("audio", help="input audio file (wav/flac/ogg/mp3)")
     ap.add_argument(

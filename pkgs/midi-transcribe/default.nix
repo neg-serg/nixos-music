@@ -5,9 +5,11 @@
 }:
 
 let
-  # Python env for the hFT-Transformer runtime. Source torch (CPU-only build,
+  # Python env for the package's own wrapper. Source torch (CPU-only build,
   # BSD license) — torch-bin is gated broken in this nixpkgs rev (cuda-bindings
-  # 12.9.7 < 13.0.3) and would need global allowUnfree/config changes.
+  # 12.9.7 < 13.0.3) and would need global allowUnfree/config changes. The host
+  # can run the same payload with a ROCm torch interpreter; device selection
+  # follows torch.cuda.is_available() either way.
   pythonEnv = pkgs.python313.withPackages (ps: [
     ps.torch # PyTorch (CPU-only build) — hFT-Transformer inference
     ps.numpy # numeric array ops (mel feature computation)
@@ -76,6 +78,8 @@ pkgs.stdenv.mkDerivation {
         "@CHECKPOINT@"
         "@ROBUSTCHECKPOINT@"
         "@WHEELS@"
+        "@MIDO@"
+        "@PACKAGING@"
         "@SHIM@"
         "@PY@"
         "@BASH@"
@@ -88,6 +92,8 @@ pkgs.stdenv.mkDerivation {
         "${checkpoint}"
         "${robustCheckpoint}"
         (builtins.concatStringsSep " " wheels)
+        "${pythonEnv}/lib/python3.13/site-packages/mido"
+        "${pythonEnv}/lib/python3.13/site-packages/packaging"
         "${./shim}"
         "${./transcribe.py}"
         "${pkgs.bash}"
@@ -96,7 +102,7 @@ pkgs.stdenv.mkDerivation {
       (builtins.readFile ./install.sh);
 
   meta = {
-    description = "Audio-to-MIDI transcription (CPU): RobustAMT default backend, Sony hFT-Transformer optional";
+    description = "Audio-to-MIDI transcription: RobustAMT default backend, Sony hFT-Transformer optional";
     homepage = "https://github.com/sony/hFT-Transformer";
     license = lib.licenses.mit; # hFT-Transformer repo (Sony Group Corp)
     platforms = lib.platforms.linux;
