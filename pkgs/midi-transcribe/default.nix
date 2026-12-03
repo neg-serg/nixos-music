@@ -1,6 +1,8 @@
 {
   lib,
   pkgs,
+  pythonEnv ? null,
+  installWrapper ? true,
   ...
 }:
 
@@ -10,13 +12,17 @@ let
   # 12.9.7 < 13.0.3) and would need global allowUnfree/config changes. The host
   # can run the same payload with a ROCm torch interpreter; device selection
   # follows torch.cuda.is_available() either way.
-  pythonEnv = pkgs.python313.withPackages (ps: [
-    ps.torch # PyTorch (CPU-only build) — hFT-Transformer inference
-    ps.numpy # numeric array ops (mel feature computation)
-    ps.scipy # resample_poly for the 44.1k -> 16k downmix
-    ps.soundfile # wav/flac/ogg reading
-    ps.mido # minimal MIDI file writer
-  ]);
+  resolvedPythonEnv =
+    if pythonEnv != null then
+      pythonEnv
+    else
+      pkgs.python313.withPackages (ps: [
+        ps.torch # PyTorch (CPU-only build) — hFT-Transformer inference
+        ps.numpy # numeric array ops (mel feature computation)
+        ps.scipy # resample_poly for the 44.1k -> 16k downmix
+        ps.soundfile # wav/flac/ogg reading
+        ps.mido # minimal MIDI file writer
+      ]);
 
   hftSrc = pkgs.fetchFromGitHub {
     owner = "sony";
@@ -84,6 +90,7 @@ pkgs.stdenv.mkDerivation {
         "@PY@"
         "@BASH@"
         "@PYTHONENV@"
+        "@INSTALLWRAPPER@"
       ]
       [
         "${hftSrc}"
@@ -92,12 +99,13 @@ pkgs.stdenv.mkDerivation {
         "${checkpoint}"
         "${robustCheckpoint}"
         (builtins.concatStringsSep " " wheels)
-        "${pythonEnv}/lib/python3.13/site-packages/mido"
-        "${pythonEnv}/lib/python3.13/site-packages/packaging"
+        "${resolvedPythonEnv}/lib/python3.13/site-packages/mido"
+        "${resolvedPythonEnv}/lib/python3.13/site-packages/packaging"
         "${./shim}"
         "${./transcribe.py}"
         "${pkgs.bash}"
-        "${pythonEnv}"
+        "${resolvedPythonEnv}"
+        (if installWrapper then "1" else "0")
       ]
       (builtins.readFile ./install.sh);
 

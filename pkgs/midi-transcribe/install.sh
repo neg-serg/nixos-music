@@ -30,8 +30,18 @@ for w in @WHEELS@; do
 done
 # The host may run this payload with a ROCm torch interpreter whose site-packages
 # lacks mido; vendor the pure-python writer so write_midi works there too.
-cp -r @MIDO@ $out/lib/midi-transcribe/vendor/mido
-cp -r @PACKAGING@ $out/lib/midi-transcribe/vendor/packaging
+# The python env exposes these as symlinks into their store paths; dereference
+# them so the payload has no closure of its own.
+cp -rL @MIDO@ $out/lib/midi-transcribe/vendor/mido
+cp -rL @PACKAGING@ $out/lib/midi-transcribe/vendor/packaging
+chmod -R u+w $out/lib/midi-transcribe/vendor/mido \
+  $out/lib/midi-transcribe/vendor/packaging
+find $out/lib/midi-transcribe/vendor/mido $out/lib/midi-transcribe/vendor/packaging \
+  -type d -name __pycache__ -prune -exec rm -rf {} +
+# File I/O does not need mido's PortMidi backend, and its init module carries
+# the portmidi store path into the payload closure.
+rm -f $out/lib/midi-transcribe/vendor/mido/backends/portmidi_init.py \
+  $out/lib/midi-transcribe/vendor/mido/backends/portmidi_init.py.orig
 # dead import in the vendored wheel (matplotlib only for the repo's own
 # plotting); not in the python env, so drop it
 sed -i '/^import matplotlib.pyplot as plt$/d' \
@@ -49,12 +59,14 @@ cp -r @SHIM@ $out/lib/midi-transcribe/shim
 
 install -m 0755 @PY@ $out/lib/midi-transcribe/transcribe.py
 
-cat > $out/bin/midi-transcribe << EOF
+if [ "@INSTALLWRAPPER@" = "1" ]; then
+  cat > $out/bin/midi-transcribe << EOF
 #!@BASH@/bin/bash
 # \$@ escaped: stdenv evals installPhase inside runPhase (\$@ = phase name),
 # a bare "$@" would bake the literal phase name into the wrapper.
 exec @PYTHONENV@/bin/python $out/lib/midi-transcribe/transcribe.py "\$@"
 EOF
-chmod +x $out/bin/midi-transcribe
+  chmod +x $out/bin/midi-transcribe
+fi
 
 runHook postInstall

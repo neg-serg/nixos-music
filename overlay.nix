@@ -44,6 +44,14 @@ let
       formals = builtins.functionArgs (import path);
     in
     prev.callPackage path ((builtins.intersectAttrs formals helpers) // extra);
+
+  midiTranscribe = call "midi-transcribe" { };
+  # Payload-only build: mido is the only python dependency the vendored writer
+  # needs, so this avoids the CPU torch/triton closure entirely.
+  midiTranscribePayloadSource = call "midi-transcribe" {
+    pythonEnv = prev.python313.withPackages (ps: [ ps.mido ]);
+    installWrapper = false;
+  };
 in
 {
   # scide's QtWebEngine help browser is unused here (scnvim renders help
@@ -102,7 +110,18 @@ in
     dirt-samples = call "dirt-samples" { }; # sample library SuperDirt loads
 
     # -- standalone tools --
-    midi-transcribe = call "midi-transcribe" { }; # audio-to-MIDI transcription (CPU)
+    midi-transcribe = midiTranscribe; # audio-to-MIDI transcription
+    # Payload only: the host runs it with its ROCm torch interpreter. Discarding
+    # references keeps the package's CPU torch/triton closure out of the system.
+    midi-transcribe-payload =
+      prev.runCommand "midi-transcribe-payload"
+        {
+          unsafeDiscardReferences = true;
+        }
+        ''
+          mkdir -p $out/lib
+          cp -r ${midiTranscribePayloadSource}/lib/midi-transcribe $out/lib/
+        '';
     virtual-midi = call "virtual-midi" { }; # user-space virtual ALSA sequencer MIDI ports
     protoplug = call "protoplug" { }; # Lua live-coding VST2 plugins (Fx + Gen)
   };
