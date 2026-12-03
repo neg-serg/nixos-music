@@ -9,7 +9,8 @@ Extracted from the `trantor` NixOS configuration (`/etc/nixos`), where these
 packages used to live under `packages/`. The host consumes this flake as an
 input and keeps everything that is machine-specific: PipeWire/JACK routing, RME
 HDSPe, CamillaDSP, the music-AI venvs and the licensed Renoise/Redux installers
-(they cannot be redistributed, so `renoise-redux` stays in the host).
+(they cannot be redistributed). The `renoise-redux` recipe lives here; the host
+passes those installers in as the `renoiseSrc` argument.
 
 ## Layout
 
@@ -22,6 +23,7 @@ lib/mkMeta.nix             # shared meta builder (platforms/maintainers defaults
 build/sc-plugin-farm/      # fake SC source root the plugin cmake modules expect
 build/sc-plugin-farm/headers/  # five SC sources the supercollider package does not install
 pkgs/<name>/default.nix    # 38 derivations
+pkgs/renoise-redux/        # recipe only; the host supplies the licensed renoiseSrc
 ```
 
 ## Usage
@@ -67,8 +69,9 @@ nix develop -c nixfmt .
 ## Scope
 
 In: SuperCollider, its quarks and UGens, Dirt-Samples, VST hosting (VSTPlugin,
-Protoplug), Renoise-side tooling that has no licensed artifact.
+Protoplug), Renoise-side tooling, and the `renoise-redux` recipe (the host
+supplies the licensed installers).
 
 Out: audio hardware routing (PipeWire graphs, RME HDSPe, CamillaDSP), MPD and
-players, the music-AI tagging/embedding stack, and `renoise-redux` (licensed
-installers, machine-local `path:` input).
+players, the music-AI tagging/embedding stack, and the licensed Renoise/Redux
+artifacts themselves.
